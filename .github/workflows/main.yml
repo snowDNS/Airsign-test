@@ -1,0 +1,87 @@
+name: Airsign iOS Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Airsign-test.zip"
+      - ".github/workflows/main.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: airsign-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build unsigned iOS IPA
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify and extract source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f Airsign-test.zip
+          unzip -q Airsign-test.zip -d "$RUNNER_TEMP/airsign-source"
+          test -d "$RUNNER_TEMP/airsign-source/Airsign-test"
+          echo "SOURCE_DIR=$RUNNER_TEMP/airsign-source/Airsign-test" >> "$GITHUB_ENV"
+
+      - name: Fetch required source submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          git clone --depth 1 --branch package https://github.com/khcrysalis/Zsign-Package.git Zsign
+          git clone --depth 1 https://github.com/khcrysalis/IDeviceKit.git IDeviceKit
+
+      - name: Select Xcode and resolve packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          cd "$SOURCE_DIR"
+          xcodebuild -resolvePackageDependencies -project Ksign.xcodeproj -scheme Ksign
+
+      - name: Build for iOS device (unsigned)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          xcodebuild \
+            -project Ksign.xcodeproj \
+            -scheme Ksign \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/AirsignDerivedData" \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/AirsignDerivedData/Build/Products/Release-iphoneos/Ksign.app"
+          test -d "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/Ksign.app"
+          cd "$RUNNER_TEMP/ipa"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/Airsign.ipa" Payload
+          test -s "$GITHUB_WORKSPACE/Airsign.ipa"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Airsign-unsigned-IPA
+          path: Airsign.ipa
+          if-no-files-found: error
+          retention-days: 14
