@@ -46,6 +46,34 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/LICENSE -o Zsign/LICENSE_LC
           test -s Zsign/LICENSE_LC
 
+      - name: Link ZsignSwift to the local Zsign package
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_FILE="$SOURCE_DIR/Ksign.xcodeproj/project.pbxproj"
+          python3 - "$PROJECT_FILE" <<'PY'
+          from pathlib import Path
+          import sys
+          path = Path(sys.argv[1])
+          data = path.read_text()
+          old = '''\t\t3346F5C12DC329A200C7D508 /* ZsignSwift */ = {
+\t\t\tisa = XCSwiftPackageProductDependency;
+\t\t\tproductName = ZsignSwift;
+\t\t};'''
+          new = '''\t\t3346F5C12DC329A200C7D508 /* ZsignSwift */ = {
+\t\t\tisa = XCSwiftPackageProductDependency;
+\t\t\tpackage = C40422132E119AF900D1F324 /* XCLocalSwiftPackageReference "Zsign" */;
+\t\t\tproductName = ZsignSwift;
+\t\t};'''
+          if new in data:
+              print("ZsignSwift package link already present")
+          elif old in data:
+              path.write_text(data.replace(old, new, 1))
+              print("Linked ZsignSwift to local Zsign package")
+          else:
+              raise SystemExit("Could not locate expected ZsignSwift dependency block")
+          PY
+
       - name: Select Xcode and resolve packages
         shell: bash
         run: |
