@@ -46,18 +46,38 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           import re
+
           manifest = Path("Zsign/Package.swift")
           source = manifest.read_text()
-          fixed, count = re.subn(
-              r'(\.library\(\s*name:\s*)"Zsign"(\s*,\s*targets:\s*\["Zsign"\])',
+
+          # Expose the product and its Swift module under the name imported by KSign.
+          source, product_count = re.subn(
+              r'(\.library\(\s*name:\s*)"Zsign"(?=\s*,)',
+              r'\1"ZsignSwift"',
+              source,
+              count=1,
+          )
+          source, target_list_count = re.subn(
+              r'(targets:\s*\[\s*)"Zsign"(\s*\])',
               r'\1"ZsignSwift"\2',
               source,
               count=1,
           )
-          if count != 1:
-              raise SystemExit("Could not locate the Zsign library product declaration")
-          manifest.write_text(fixed)
-          print("Renamed Swift package product Zsign -> ZsignSwift (target remains Zsign)")
+          source, target_count = re.subn(
+              r'(\.target\(\s*name:\s*)"Zsign"(?=\s*,)',
+              r'\1"ZsignSwift"',
+              source,
+              count=1,
+          )
+
+          if (product_count, target_list_count, target_count) != (1, 1, 1):
+              raise SystemExit(
+                  f"Unexpected Zsign manifest structure: "
+                  f"product={product_count}, product_targets={target_list_count}, target={target_count}"
+              )
+
+          manifest.write_text(source)
+          print("Configured both Swift package product and module as ZsignSwift")
           PY
           echo "---- Zsign Package.swift ----"
           cat Zsign/Package.swift
