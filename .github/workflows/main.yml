@@ -57,13 +57,36 @@ jobs:
               source,
               count=1,
           )
-          if product_count != 1:
-              raise SystemExit(f"Unexpected Zsign product declaration: {product_count}")
+          source, target_list_count = re.subn(
+              r'(targets:\s*\[\s*)"Zsign"(\s*\])',
+              r'\1"ZsignSwift"\2',
+              source,
+              count=1,
+          )
+          source, target_count = re.subn(
+              r'(\.target\(\s*name:\s*)"Zsign"(?=\s*,)',
+              r'\1"ZsignSwift"',
+              source,
+              count=1,
+          )
 
-          # Keep the Swift target/module named Zsign because KSign imports `Zsign`.
-          # Only the package product name must match the Xcode project reference.
+          if (product_count, target_list_count, target_count) != (1, 1, 1):
+              raise SystemExit(
+                  f"Unexpected Zsign manifest structure: "
+                  f"product={product_count}, product_targets={target_list_count}, target={target_count}"
+              )
+
           manifest.write_text(source)
-          print("Configured package product as ZsignSwift; preserved Swift module Zsign")
+
+          # The upstream project has mixed imports. Normalize every KSign source
+          # file to the actual Swift module name exported by this package target.
+          for swift_file in Path("Ksign").rglob("*.swift"):
+              text = swift_file.read_text()
+              updated = re.sub(r"^import Zsign$", "import ZsignSwift", text, flags=re.MULTILINE)
+              if updated != text:
+                  swift_file.write_text(updated)
+
+          print("Configured ZsignSwift product, target, and all KSign imports")
           PY
           echo "---- Zsign Package.swift ----"
           cat Zsign/Package.swift
