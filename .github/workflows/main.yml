@@ -101,6 +101,17 @@ jobs:
           xcodebuild -version
           xcodebuild -resolvePackageDependencies -project Ksign.xcodeproj -scheme Ksign
 
+      - name: Diagnose Swift compile errors
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$SOURCE_DIR"
+          echo "===== ZsignHandler.swift ====="
+          nl -ba Ksign/Utilities/Handlers/ZsignHandler.swift | sed -n '1,100p'
+          echo "===== FR.swift ====="
+          nl -ba Ksign/Utilities/FR.swift | sed -n '85,125p'
+          nl -ba Ksign/Utilities/FR.swift | sed -n '180,210p'
+
       - name: Build unsigned iOS app
         shell: bash
         run: |
