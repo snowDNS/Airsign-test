@@ -43,6 +43,22 @@ jobs:
           git clone --depth 1 https://github.com/khcrysalis/IDeviceKit.git IDeviceKit
           curl -fsSL https://raw.githubusercontent.com/LiveContainer/LiveContainer/main/LICENSE -o Zsign/LICENSE_LC
           test -s Zsign/LICENSE_LC
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("Zsign/Package.swift")
+          source = manifest.read_text()
+          fixed, count = re.subn(
+              r'(\.library\(\s*name:\s*)"Zsign"(\s*,\s*targets:\s*\["Zsign"\])',
+              r'\1"ZsignSwift"\2',
+              source,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not locate the Zsign library product declaration")
+          manifest.write_text(fixed)
+          print("Renamed Swift package product Zsign -> ZsignSwift (target remains Zsign)")
+          PY
           echo "---- Zsign Package.swift ----"
           cat Zsign/Package.swift
           echo "---- Xcode package references ----"
